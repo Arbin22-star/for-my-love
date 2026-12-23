@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Ada sesuatu untukmu</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#000;--fg:#fbeef0;--dim:#a8909a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--fg);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 16px 32px;font-family:"Instrument Serif",Georgia,serif}
+canvas{width:min(94vw,440px);height:auto;aspect-ratio:7/10;display:block}
+#intro{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;z-index:5;transition:opacity 1.2s;padding:24px;text-align:center}
+#intro.gone{opacity:0;pointer-events:none}
+#intro p{font-size:clamp(26px,7vw,38px);margin:0;font-style:italic}
+button{background:none;color:var(--fg);border:1px solid var(--dim);border-radius:999px;padding:11px 26px;font:inherit;font-size:19px;cursor:pointer}
+button:hover{border-color:var(--fg)}
+button:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+#msg{text-align:center;opacity:0;transition:opacity 2.5s;margin-top:6px;max-width:20em}
+#msg.show{opacity:1}
+#msg h1{font-weight:400;font-size:clamp(30px,8vw,46px);line-height:1.1;margin:0 0 10px}
+#msg h1 i{font-style:italic}
+#msg p{color:var(--dim);font-size:19px;line-height:1.4;margin:0}
+</style>
+</head>
+<body>
+<div id="intro">
+  <p>Ada sesuatu untukmu…</p>
+  <button id="go" type="button">Ketuk untuk membuka</button>
+</div>
+<canvas id="c" width="1260" height="1800" aria-label="Buket mawar dari karakter ASCII"></canvas>
+<div id="msg">
+  <h1>Selamat ulang tahun, <i>acikuu</i></h1>
+  <p>Semoga semakin bertambahnya usia, makin bertambah juga kebahagiaan dan kesuksesan aaci, dan bertambah pula kecantikannya 😊<br><br>Sehat selalu ya, acikuu sayang.</p>
+</div>
+<script>
+(function(){
+var W=420,H=600,CW=3.5,CH=5.25,COLS=W/CW,ROWS=Math.floor(H/CH);
+var off=document.createElement('canvas');off.width=W;off.height=H;
+var o=off.getContext('2d',{willReadFrequently:true});
+var cv=document.getElementById('c'),g=cv.getContext('2d');
+var RAMP=" .:-=+*#%@";
+var PAL=[['#ff8a94','#ff2438','#c01830'],['#ffd0e6','#ff7ab6','#e0508a'],['#ffffff','#fff0f5','#f5a8c4']];
+var SLOTS=[[210,100,66],[122,172,60],[298,172,60],[210,242,74],[98,314,58],[322,314,58],[158,376,58],[264,384,60]];
+var ORDER=[0,1,2,1,0,2,0,1];
+var flowers=[],stars=[],leaves=[],seed=11,started=false,t0=0;
+function rnd(){seed=(seed*16807)%2147483647;return (seed-1)/2147483646}
+function build(){
+  seed=11;
+  flowers=SLOTS.map(function(s,i){return {x:s[0],y:s[1],s:s[2],c:PAL[ORDER[i]],rot:rnd()*6.28,ph:rnd()*6.28}});
+  leaves=[];for(var i=0;i<10;i++)leaves.push({x:170+rnd()*80,y:470+rnd()*100,a:-2.1+rnd()*1.6,l:80+rnd()*55});
+  stars=[];for(var j=0;j<90;j++)stars.push({x:rnd()*W,y:rnd()*H,ph:rnd()*6.28,ch:rnd()<.3?'*':'.'});
+}
+function petal(cx,cy,rx,ry,ang,c,s){
+  o.save();o.translate(cx,cy);o.rotate(ang);
+  var gr=o.createRadialGradient(-rx*.3,0,ry*.1,0,0,rx*1.15);
+  gr.addColorStop(0,c[2]);gr.addColorStop(.55,c[1]);gr.addColorStop(1,c[0]);
+  o.fillStyle=gr;o.beginPath();o.ellipse(0,0,rx,ry,0,0,6.283);o.fill();
+  o.strokeStyle=c[2];o.lineWidth=Math.max(1,s*.03);o.stroke();
+  o.strokeStyle=c[0];o.lineWidth=Math.max(1,s*.04);o.beginPath();o.ellipse(0,0,rx*.93,ry*.93,0,-.95,.95);o.stroke();
+  o.globalAlpha=.55;o.strokeStyle=c[2];o.lineWidth=Math.max(1,s*.02);
+  for(var v=-1;v<=1;v++){o.beginPath();o.moveTo(-rx*.7,0);o.quadraticCurveTo(0,v*ry*.5,rx*.8,v*ry*.55);o.stroke();}
+  o.globalAlpha=1;
+  o.restore();
+}
+var LAYERS=[{n:7,d:.56,rx:.5,ry:.34,off:0},{n:6,d:.45,rx:.44,ry:.31,off:.4},{n:5,d:.35,rx:.38,ry:.28,off:.9},{n:4,d:.26,rx:.32,ry:.24,off:1.4},{n:3,d:.16,rx:.25,ry:.2,off:2},{n:3,d:.07,rx:.17,ry:.14,off:2.6}];
+function rose(f,t,k){
+  var s=f.s*k*.88;if(s<3)return;
+  var bx=f.x+Math.sin(t+f.ph)*3,by=f.y+Math.cos(t*.8+f.ph)*2,r0=f.rot+Math.sin(t*.7+f.ph)*.05;
+  LAYERS.forEach(function(L){
+    for(var i=0;i<L.n;i++){
+      var a=r0+L.off+i*6.283/L.n;
+      petal(bx+Math.cos(a)*L.d*s,by+Math.sin(a)*L.d*s,L.rx*s,L.ry*s,a,f.c,s);
+    }
+  });
+  o.fillStyle=f.c[2];o.beginPath();o.arc(bx,by,s*.06,0,6.283);o.fill();
+  o.strokeStyle=f.c[0];o.lineWidth=Math.max(1,s*.025);o.beginPath();
+  for(var q=0;q<34;q++){var aa=r0+q*.55,rr=s*.01+q*s*.006;o.lineTo(bx+Math.cos(aa)*rr,by+Math.sin(aa)*rr)}
+  o.stroke();
+}
+function ease(x){x=Math.max(0,Math.min(1,x));return 1-Math.pow(1-x,3)}
+function scene(t,p){
+  o.fillStyle='#000';o.fillRect(0,0,W,H);o.lineCap='round';
+  var ks=flowers.map(function(f,i){return ease((p-i*.4)/1.7)});
+  flowers.forEach(function(f,i){
+    var k=ks[i];if(k<=0)return;
+    var fx=f.x+Math.sin(t+f.ph)*3,sy=H-12-(H-12-f.y)*k;
+    o.strokeStyle='#23902b';o.lineWidth=7;o.beginPath();o.moveTo(210,H-12);
+    o.quadraticCurveTo(210+(fx-210)*.4,(sy+H)/2,210+(fx-210)*k,sy);o.stroke();
+    o.strokeStyle='#4fd653';o.lineWidth=2;o.stroke();
+  });
+  var lk=ease(p/1.6);
+  if(lk>0)leaves.forEach(function(l){
+    o.save();o.translate(l.x,l.y);o.rotate(l.a+Math.sin(t)*.03);
+    var L=l.l*lk,gr=o.createLinearGradient(-14,0,14,0);
+    gr.addColorStop(0,'#1c7a26');gr.addColorStop(1,'#4fd653');
+    o.fillStyle=gr;o.beginPath();o.moveTo(0,0);
+    o.quadraticCurveTo(16,-L/2,0,-L);o.quadraticCurveTo(-16,-L/2,0,0);o.fill();
+    o.strokeStyle='#145c1c';o.lineWidth=1.5;o.beginPath();o.moveTo(0,-2);o.lineTo(0,-L*.9);o.stroke();
+    o.restore();
+  });
+  flowers.map(function(f,i){return {f:f,k:ks[i]}}).sort(function(a,b){return a.f.y-b.f.y}).forEach(function(e){rose(e.f,t,e.k)});
+}
+function draw(ms){
+  var t=ms/700,p=started?(ms-t0)/1000:0;
+  scene(t,p);
+  var d=o.getImageData(0,0,W,H).data;
+  g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);
+  g.textBaseline='top';g.font='bold 13px monospace';
+  var sx=cv.width/W,sy=cv.height/H;
+  stars.forEach(function(s){
+    g.fillStyle='rgba(255,255,255,'+(.25+.35*Math.sin(t*2+s.ph))+')';
+    g.fillText(s.ch,s.x*sx,s.y*sy);
+  });
+  for(var r=0;r<ROWS;r++){
+    var py=(r*CH+CH/2)|0;
+    for(var c=0;c<COLS;c++){
+      var px=(c*CW+1)|0,i=(py*W+px)*4,j=i+4;
+      var R=(d[i]+d[j])>>1,G=(d[i+1]+d[j+1])>>1,B=(d[i+2]+d[j+2])>>1,l=.3*R+.59*G+.11*B;
+      if(l<22)continue;
+      var ch=RAMP.charAt(Math.min(RAMP.length-1,3+Math.floor(l/256*(RAMP.length-3))));
+      var m=Math.max(R,G,B,1),k=Math.min(3,255/m);
+      g.fillStyle='rgb('+Math.min(255,R*k|0)+','+Math.min(255,G*k|0)+','+Math.min(255,B*k|0)+')';
+      g.fillText(ch,c*CW*sx,r*CH*sy);
+    }
+  }
+}
+var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches,last=0;
+function loop(ms){if(ms-last>60){draw(ms);last=ms}requestAnimationFrame(loop)}
+build();
+document.getElementById('go').addEventListener('click',function(){
+  started=true;t0=performance.now()-(reduce?10000:0);
+  document.getElementById('intro').classList.add('gone');
+  setTimeout(function(){document.getElementById('msg').classList.add('show')},reduce?200:5600);
+  if(reduce)draw(t0+10000);
+});
+if(reduce)draw(0);else requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
